@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter Market — buy letters, sell words</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #f6efe3; color: #2b2620;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { max-width: 1080px; margin: 0 auto; padding: 8px 18px 14px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 30px; margin: 2px 0 0; letter-spacing: 0.5px; }
+  h1 .coin-mark { color: #e9a319; }
+  .tagline { color: #7a6f5d; font-size: 15px; margin: 1px 0 8px; }
+  .best { font-size: 14px; color: #7a6f5d; white-space: nowrap; }
+
+  #hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 10px; }
+  .stat { background: #fffaf0; border: 2px solid #e8dcc3; border-radius: 10px; padding: 6px 12px; }
+  .stat .label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #7a6f5d; }
+  .stat .value { font-size: 24px; font-weight: 700; line-height: 1.15; }
+  .stat .value small { font-size: 15px; color: #7a6f5d; font-weight: 600; }
+  .stat.time-low .value { color: #b3362b; }
+
+  section { margin: 0 0 10px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; color: #1f4d3a; margin: 0 0 6px; }
+  .hint { font-size: 13px; color: #7a6f5d; }
+
+  #contracts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .contract { background: #1f4d3a; color: #fffaf0; border-radius: 10px; padding: 9px 12px;
+    border: 2px solid #173b2d; }
+  .contract .word { font-size: 22px; font-weight: 800; letter-spacing: 2px; }
+  .contract .pay { font-size: 13px; color: #ffd98a; }
+  .contract .want { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #bcd8c8; }
+
+  #market { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .tile { background: #fff3d6; border: 2px solid #d9b96a; border-radius: 10px; padding: 5px 4px 4px;
+    text-align: center; cursor: pointer; user-select: none; }
+  .tile:hover { border-color: #b97d0a; background: #ffedb8; }
+  .tile .letter { font-size: 27px; font-weight: 800; line-height: 1; }
+  .tile .price { font-size: 14px; font-weight: 700; color: #b97d0a; margin-top: 3px; }
+  .tile .price::before { content: "🪙 "; }
+  .tile.too-poor { opacity: 0.45; }
+
+  #bench-row { display: flex; align-items: stretch; gap: 10px; }
+  #bench { flex: 1; min-height: 56px; background: #fffaf0; border: 2px dashed #c9b489; border-radius: 10px;
+    display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
+  #bench.empty::after { content: "Your word goes here — click rack letters or type them"; color: #a89a80; font-size: 14px; }
+  .bench-letter { background: #2e6f8e; color: #fff; border-radius: 8px; font-size: 26px; font-weight: 800;
+    width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  #rack { display: flex; gap: 6px; min-height: 50px; background: #e8dcc3; border: 2px solid #c9b489;
+    border-radius: 10px; padding: 6px 10px; align-items: center; }
+  #rack.empty::after { content: "Rack is empty — buy letters from the market above"; color: #a89a80; font-size: 14px; }
+  .rack-letter { background: #fffaf0; border: 2px solid #d9b96a; border-radius: 8px; font-size: 24px;
+    font-weight: 800; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; }
+  .rack-letter:hover { border-color: #b97d0a; }
+  .slot { width: 42px; height: 42px; border: 2px dashed #c9b489; border-radius: 8px; }
+
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 2px solid transparent; padding: 9px 16px; font-weight: 700; }
+  #sell { background: #1f7a4d; color: #fff; font-size: 18px; border-color: #14603c; }
+  #sell:hover { background: #27955f; }
+  #sell:disabled { opacity: 0.45; cursor: default; }
+  .ghost { background: #fffaf0; border-color: #c9b489; color: #2b2620; font-size: 14px; }
+  .ghost:hover { border-color: #7a6f5d; }
+  #actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  #message { min-height: 22px; font-size: 15px; font-weight: 600; margin: 2px 0 0; }
+  #message.good { color: #1f7a4d; }
+  #message.bad { color: #b3362b; }
+  #message.info { color: #7a6f5d; }
+
+  #sold-list { font-size: 14px; color: #7a6f5d; margin: 3px 0; }
+  #sold-list b { color: #2b2620; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(43, 38, 32, 0.55); display: flex;
+    align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .overlay[hidden] { display: none; }
+  .panel { background: #fffaf0; border-radius: 14px; border: 3px solid #1f4d3a; max-width: 640px;
+    width: 100%; max-height: 94vh; overflow: auto; padding: 16px 24px; }
+  .panel h2 { font-size: 24px; text-transform: none; letter-spacing: 0; color: #2b2620; margin: 0 0 3px; }
+  .panel h3 { font-size: 15px; margin: 11px 0 3px; color: #1f4d3a; }
+  .panel p, .panel li { font-size: 14px; line-height: 1.45; }
+  .panel ul { margin: 4px 0; padding-left: 20px; }
+  .panel .big { font-size: 18px; font-weight: 700; }
+  .panel .keys kbd { background: #e8dcc3; border: 1px solid #c9b489; border-radius: 5px; padding: 1px 7px; font: inherit; font-weight: 700; }
+  #wordbook-list { columns: 4; column-gap: 18px; font-size: 14px; line-height: 1.55; }
+  #wordbook-list b { letter-spacing: 1px; }
+  .panel .close-row { margin-top: 12px; text-align: right; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>LETTER MARKET <span class="coin-mark">🪙</span></h1>
+      <p class="tagline">Buy letters low. Sell words high. The market moves with every sale.</p>
+    </div>
+    <div class="best" id="best">Best: 0</div>
+  </header>
+
+  <div id="hud">
+    <div class="stat" id="stat-score"><div class="label">Score</div><div class="value"><span id="score">0</span> <small>/ 200</small></div></div>
+    <div class="stat"><div class="label">Coins</div><div class="value">🪙 <span id="coins">40</span></div></div>
+    <div class="stat" id="stat-time"><div class="label">Time left</div><div class="value"><span id="time">2:00</span></div></div>
+    <div class="stat"><div class="label">Words sold</div><div class="value"><span id="sold-count">0</span></div></div>
+  </div>
+
+  <section>
+    <div class="section-head"><h2>Wanted — contracts pay double</h2><span class="hint">Sell a wanted word for 2× points + 10 coins</span></div>
+    <div id="contracts"></div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>The market</h2><span class="hint">Click a tile (or press its letter) to buy it · prices shift after every sale</span></div>
+    <div id="market"></div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Your word</h2><span class="hint">Click a rack letter (or type it) to place it · Backspace takes one back · Enter sells</span></div>
+    <div id="bench-row">
+      <div id="bench" class="empty"></div>
+      <button id="sell" type="button">Sell word ⏎</button>
+      <button id="clear" class="ghost" type="button">Clear</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Your rack</h2><span class="hint" id="rack-hint">7 slots</span></div>
+    <div id="rack" class="empty"></div>
+  </section>
+
+  <p id="message" class="info" role="status"></p>
+  <p id="sold-list"></p>
+
+  <div id="actions">
+    <button id="refresh" class="ghost" type="button">Refresh market (3🪙)</button>
+    <button id="howto-btn" class="ghost" type="button">How to play</button>
+    <button id="wordbook-btn" class="ghost" type="button">Wordbook</button>
+    <button id="pause-btn" class="ghost" type="button">Pause (P)</button>
+  </div>
+</div>
+
+<div class="overlay" id="howto">
+  <div class="panel">
+    <h2>Letter Market 🪙</h2>
+    <p class="big">Buy letters low. Sell words high. Beat 200 points before the 2-minute clock runs out.</p>
+    <h3>The twist — the market moves</h3>
+    <p>Every time you sell a word, the letters you just sold get <b>pricier (+1 coin)</b> and every other letter gets <b>cheaper (−1 coin)</b>. Sell the same letters twice and they cost you. Spread your words around, and buy tomorrow's letters while they are cheap.</p>
+    <h3>How a round goes</h3>
+    <ul>
+      <li><b>Buy letters</b> from the market into your rack (7 slots). Each tile restocks with a fresh letter at once.</li>
+      <li><b>Build a word</b> from your rack on the bench. A word pays its letter values × its length.</li>
+      <li><b>Sell it</b> — a word in the wordbook pays points and coins back. A word outside the wordbook is refused, no harm done.</li>
+      <li><b>Contracts:</b> the three wanted words pay <b>double points + 10 coins</b>. A new one appears when one is filled.</li>
+      <li><b>Refresh</b> redraws the whole market for 3 coins when the letters you need are not there.</li>
+    </ul>
+    <h3>Win or lose</h3>
+    <p>Reach <b>200 points</b> and the round ends in a win at once. Run out of time below 200 and the stall closes — try again.</p>
+    <p class="keys">Keys: <kbd>A</kbd>–<kbd>Z</kbd> (except <kbd>P</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>W</kbd>) buy or place a letter — click a tile for those four · <kbd>Backspace</kbd> take a letter back · <kbd>Enter</kbd> sell · <kbd>R</kbd> refresh market · <kbd>P</kbd> pause · <kbd>H</kbd> how to play · <kbd>W</kbd> wordbook</p>
+    <div class="close-row"><button id="howto-close" type="button">Start playing</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="wordbook" hidden>
+  <div class="panel">
+    <h2>Wordbook</h2>
+    <p>Every word the market buys. If it is on this list, it sells; if it is not, it does not.</p>
+    <div id="wordbook-list"></div>
+    <div class="close-row"><button id="wordbook-close" class="ghost" type="button">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="panel">
+    <h2 id="over-title">Round over</h2>
+    <p class="big" id="over-line"></p>
+    <p id="over-stats"></p>
+    <p id="over-sold"></p>
+    <div class="close-row"><button id="again" type="button">Play again</button></div>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
